@@ -1076,7 +1076,7 @@ class TestMainIntegration:
         @evaluator(name="latency")
         def evaluate(trace: Trace) -> EvalResult:
             assert not trace.initialization_only and not trace.request_failed
-            return EvalResult.skip("Agent initialization")
+            return EvalResult.skip("not applicable")
 
         traces = [
             Trace(
@@ -1114,8 +1114,16 @@ class TestMainIntegration:
         published = publish.call_args.kwargs["scores"]["Latency"]
         assert published.count == published.skipped_count == len(traces)
         assert published.aggregated_scores == {}
+        expected_reasons = {
+            "initialization": "Agent initialization",
+            "failed_request": "Request failed",
+            "eligible": "not applicable",
+        }
         assert [score.skip_reason for score in published.individual_scores] == [
-            "Request failed" if kind == "failed_request" else "Agent initialization" for kind in trace_kinds
+            expected_reasons[kind] for kind in trace_kinds
+        ]
+        assert [score.trace_ineligible for score in published.individual_scores] == [
+            kind != "eligible" for kind in trace_kinds
         ]
 
     @patch("main.publish_scores", return_value=True)

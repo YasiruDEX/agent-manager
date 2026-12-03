@@ -408,3 +408,21 @@ def test_creation_span_is_skipped_when_a_nested_agent_owns_the_execution():
     scores = check.run(trace)
     assert [s.skip_reason for s in scores] == ["Agent initialization", None]
     assert seen == ["run"]
+
+
+@pytest.mark.parametrize(
+    "trace,expected_reason,expected_ineligible",
+    [
+        (Trace(trace_id="failed", request_failed=True), "Request failed", True),
+        (Trace(trace_id="init", initialization_only=True), "Agent initialization", True),
+        (Trace(trace_id="eligible"), "not applicable", False),
+    ],
+)
+def test_whole_trace_skips_are_marked_ineligible(trace, expected_reason, expected_ineligible):
+    @evaluator(name="skipper")
+    def skipper(trace: Trace) -> EvalResult:
+        return EvalResult.skip("not applicable")
+
+    [score] = skipper.run(trace)
+    assert score.skip_reason == expected_reason
+    assert score.trace_ineligible is expected_ineligible

@@ -792,7 +792,7 @@ def main() -> None:
             )
             sys.exit(0)
 
-        has_scores = any(summary.count > (summary.skipped_count or 0) for summary in result.scores.values())
+        has_scores = any(summary.successful_scores for summary in result.scores.values())
         all_traces_ineligible = not has_scores and _all_traces_ineligible(result)
         run_succeeded = result.success and (has_scores or all_traces_ineligible)
 
