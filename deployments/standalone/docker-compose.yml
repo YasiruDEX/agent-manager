@@ -172,7 +172,8 @@ services:
     volumes:
       - ./amp.yaml:/etc/amp/amp.yaml:ro
       # Files amp.yaml reads by reference, such as
-      # "${file:/run/secrets/openbao-token}". The folder is git-ignored.
+      # "${file:/run/secrets/openbao-token}" or an AppRole secret ID for
+      # OpenBao or HashiCorp Vault. The folder is git-ignored.
       - ./secrets:/run/secrets:ro
       - amp-data:/var/lib/agent-manager
       - amp-secrets:/var/lib/agent-manager/secrets

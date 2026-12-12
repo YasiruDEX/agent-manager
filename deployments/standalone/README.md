@@ -151,6 +151,37 @@ bao write auth/approle/role/amp-api/secret-id/destroy secret_id=OLD_SECRET_ID
 
 For development you can use a fixed token instead: leave out `auth_method` and the `approle_*` keys and set `token: "${file:/run/secrets/openbao-token}"`, creating that file with the same permissions. AMP never renews a fixed token, so when it expires, replace the file and restart `amp-api`. [database-schema.md](../../docs/amp-lite/database-schema.md#standalone-openbao) covers how values are stored and switching back to the local vault.
 
+### Store secrets in HashiCorp Vault
+
+HashiCorp Vault works the same way as OpenBao, under its own provider name `hcvault` and an `hcvault:` block. Follow the OpenBao steps above with these changes:
+
+1. Use the `vault` CLI, and install `hcvault-policy.hcl` next to this README as the policy. On Vault Enterprise or HCP Vault Dedicated, run the commands in the namespace AMP will use (for example `export VAULT_NAMESPACE=admin`).
+
+   ```bash
+   vault secrets enable -path=secret kv-v2
+   vault policy write amp-api hcvault-policy.hcl
+   vault auth enable approle
+   vault write auth/approle/role/amp-api token_policies=amp-api token_ttl=1h token_max_ttl=24h secret_id_num_uses=0
+   vault read -field=role_id auth/approle/role/amp-api/role-id
+   (umask 077 && vault write -f -field=secret_id auth/approle/role/amp-api/secret-id > secrets/hcvault-secret-id)
+   ```
+
+2. Set the block in `amp.yaml`. Leave `namespace` out on Vault Community Edition:
+
+   ```yaml
+   secret:
+     vault_provider: hcvault
+   hcvault:
+     addr: https://vault.example.com:8200
+     namespace: admin
+     auth_method: approle
+     approle_role_id: YOUR_ROLE_ID
+     approle_secret_id_file: /run/secrets/hcvault-secret-id
+     kv_mount: secret
+   ```
+
+`addr`, `allow_insecure_http`, the fixed `token` alternative and secret ID rotation work as for OpenBao. Moving from OpenBao to HashiCorp Vault does not copy stored values: keep `openbao` in `secret.vault_readers` until every value has been rewritten.
+
 On macOS with Colima, keep this folder inside your home folder: Colima shares only that with its VM, and the bind mounts come up empty anywhere else.
 
 ## Host names
@@ -167,7 +198,7 @@ docker compose --profile postgres down -v   # delete all data, including Thunder
 ## Files
 
 - `amp.yaml` — Agent Manager's settings, read by `amp-init` and `amp-api`.
-- `secrets/` — files `amp.yaml` reads by `${file:/run/secrets/...}` reference, such as the OpenBao token; git-ignored.
+- `secrets/` — files `amp.yaml` reads by `${file:/run/secrets/...}` reference, such as the OpenBao or HashiCorp Vault token; git-ignored.
 - `docker-compose.postgres.yml` — points Agent Manager at the bundled PostgreSQL.
 - `thunder/entrypoint.sh` — installs the configuration `amp-init` generated into the ThunderID image and runs its setup or server. The templates live in `agent-manager-service/ampinit`.
 - `gateway/model_prices.json` — LLM pricing data for the gateway's cost policies.
